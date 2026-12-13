@@ -10,7 +10,7 @@ application menu.
 ## Features
 
 - **Fullscreen app grid** that scales to your screen, icon size and spacing.
-- **Instant search** across all installed applications.
+- **Instant search** across application names and descriptions.
 - **Custom groups** with a 2×2 icon preview, rename and ungroup actions.
 - **Per-widget layout** — reorder apps, create groups, and hide apps. Your
   changes are stored only in this widget's configuration; the system
@@ -80,9 +80,10 @@ Use `make upgrade` to reinstall after editing the source, and
   open the launcher.
 - Start typing to search; press **Enter** to launch the first result.
 - Click a group tile to open it.
-- **Right-click** any app or group for actions such as *Move earlier*,
-  *Move later*, *New group with this app…*, *Add to group*, *Rename group…* and
-  *Ungroup*.
+- **Right-click** any app or group for actions. Apps show their own actions
+  (jump list, recent files, pinning, editing and similar) first, followed by the
+  launcher's *Move earlier*, *Move later*, *New group with this app…*,
+  *Add to group*, *Rename group…* and *Ungroup* entries.
 - Open the widget's settings to:
   - reorder apps and groups, create groups, or hide apps (**Layout**);
   - choose the theme, icon size, spacing and colours (**Appearance**);

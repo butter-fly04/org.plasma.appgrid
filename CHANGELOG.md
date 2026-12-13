@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- Application context menus now include the selected application's own actions
+  (jump list entries, recent files, pinning, editing and similar) above the
+  launcher's layout actions.
+- Search now matches application descriptions in addition to names.
+
+### Changed
+
+- Application actions are loaded lazily when a context menu is opened, so the
+  launcher does not query recent files or AppStream data for every installed app
+  at startup.
+
+### Fixed
+
+- The launcher now closes when a context-menu action opens an application or
+  another window, instead of staying open behind it.
+
 ## [0.7.1] - 2026-11-25
 
 ### Fixed

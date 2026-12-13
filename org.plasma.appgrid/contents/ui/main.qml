@@ -93,6 +93,7 @@ PlasmoidItem {
             required property string display
             required property var decoration
             required property string favoriteId
+            required property string description
             width: 0
             height: 0
         }
@@ -123,7 +124,14 @@ PlasmoidItem {
             if (!fid || map[fid] !== undefined) {
                 continue
             }
-            map[fid] = { name: it.display, icon: it.decoration, row: it.index }
+            map[fid] = {
+                name: it.display,
+                icon: it.decoration,
+                row: it.index,
+                description: it.description || "",
+                // pre-lowercased haystack for the dashboard search
+                search: (it.display + "\n" + (it.description || "")).toLowerCase()
+            }
             ids.push(fid)
         }
         ids.sort(function (a, b) { return map[a].name.localeCompare(map[b].name) })
@@ -139,6 +147,16 @@ PlasmoidItem {
         if (info && appsModel) {
             appsModel.trigger(info.row, "", null)
         }
+    }
+
+    // Run one of the application's own (Kicker) context-menu actions.
+    // Returns true when the action wants the launcher to close.
+    function triggerAppAction(fid, actionId, argument) {
+        var info = appIndex[normalizeId(fid)]
+        if (info && appsModel && actionId) {
+            return appsModel.trigger(info.row, actionId, argument === undefined ? null : argument)
+        }
+        return false
     }
 
     // ---- layout logic ------------------------------------------------------

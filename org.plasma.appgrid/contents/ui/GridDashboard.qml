@@ -47,6 +47,12 @@ Kicker.DashboardWindow {
     readonly property bool mIsGroup: menuEntry !== null && menuEntry.type === "group"
     readonly property bool mCanMove: menuEntry !== null && (!searching || menuInGroup)
     readonly property var mTargets: computeTargets()
+    // the application's own menu entries (jump list, pin, edit, recent files, …);
+    // fetched lazily for the menu's app only (Kicker computes recent files, AppStream, …)
+    readonly property var mActions: computeMenuActions()
+    property int actionRow: -1
+    property var fetchedActions: []
+    property bool actionFetchEnabled: false
 
     // ---- sizing (icon size / spacing come from the settings; 0 / -1 = automatic) ----
     readonly property int cfgIcon: backend ? backend.cfgIconSize : 0
@@ -78,7 +84,8 @@ Kicker.DashboardWindow {
             var r = []
             for (var i = 0; i < backend.shownIds.length; i++) {
                 var id = backend.shownIds[i]
-                if (backend.appIndex[id].name.toLowerCase().indexOf(query) >= 0) {
+                var info = backend.appIndex[id]
+                if (info && info.search.indexOf(query) >= 0) {
                     r.push({ type: "app", id: id, idx: -1 })
                 }
             }
@@ -109,6 +116,48 @@ Kicker.DashboardWindow {
         return backend.displayLayout.filter(function (e) {
             return e.type === "group" && e.items.indexOf(id) < 0
         })
+    }
+
+    // Turn Kicker's action list into rows we can draw: drop leading/trailing and
+    // doubled separators, keep titles as headers.
+    function computeMenuActions() {
+        if (!backend || !mIsApp || !menuEntry) {
+            return []
+        }
+        var info = backend.appIndex[menuEntry.id]
+        if (!info || info.row !== actionRow) {
+            return []
+        }
+        var src = fetchedActions || []
+        var out = []
+        for (var i = 0; i < src.length; i++) {
+            var a = src[i]
+            if (!a) {
+                continue
+            }
+            if (a.type === "separator") {
+                if (out.length === 0 || out[out.length - 1].kind === "separator") {
+                    continue
+                }
+                out.push({ kind: "separator" })
+            } else if (a.type === "title") {
+                if (a.text) {
+                    out.push({ kind: "header", text: a.text })
+                }
+            } else if (a.text && a.actionId) {
+                out.push({
+                    kind: "action",
+                    text: a.text,
+                    icon: a.icon || "",
+                    actionId: a.actionId,
+                    argument: a.actionArgument
+                })
+            }
+        }
+        while (out.length > 0 && out[out.length - 1].kind === "separator") {
+            out.pop()
+        }
+        return out
     }
 
     onGroupEntryChanged: {
@@ -284,6 +333,25 @@ Kicker.DashboardWindow {
         menuEntry = entry
         menuInGroup = inGroup
         menuPos = Qt.point(x, y)
+        if (entry.type === "app" && backend) {
+            var info = backend.appIndex[entry.id]
+            var row = info ? info.row : -1
+            actionFetchEnabled = true
+            if (row !== actionRow) {
+                actionRow = row
+                fetchedActions = []
+                if (row >= 0) {
+                    actionFetcher.currentIndex = row
+                    actionFetcher.positionViewAtIndex(row, ListView.Beginning)
+                }
+            }
+        }
+    }
+
+    function takeActions(row, list) {
+        if (row === actionRow) {
+            fetchedActions = list || []
+        }
     }
 
     function closeMenu() {
@@ -294,6 +362,18 @@ Kicker.DashboardWindow {
         var e = menuEntry
         closeMenu()
         activate(e)
+    }
+
+    function menuAppAction(a) {
+        var e = menuEntry
+        closeMenu()
+        if (e && e.type === "app" && backend) {
+            // Kicker's trigger() returns true when the action closes the launcher
+            // (launching an app, opening its editor, …); pinning/hiding returns false.
+            if (backend.triggerAppAction(e.id, a.actionId, a.argument)) {
+                root.dismiss()
+            }
+        }
     }
 
     function menuMove(d) {
@@ -426,6 +506,36 @@ Kicker.DashboardWindow {
             id: pal
             theme: root.themeName
             custom: root.backend ? root.backend.themeCustom : ({})
+        }
+
+        // Off-screen 1-row view used only to read one app's `actionList` role on
+        // demand: asking every model delegate for it up front would run Kicker's
+        // recent-files/AppStream queries for every installed application.
+        ListView {
+            id: actionFetcher
+            width: 1
+            height: 1
+            z: -1
+            opacity: 0
+            interactive: false
+            cacheBuffer: 0
+            reuseItems: false
+            clip: true
+            model: (root.actionFetchEnabled && root.backend) ? root.backend.appsModel : null
+            onModelChanged: {
+                if (root.actionRow >= 0) {
+                    currentIndex = root.actionRow
+                    positionViewAtIndex(root.actionRow, ListView.Beginning)
+                }
+            }
+            delegate: Item {
+                required property int index
+                required property var actionList
+                width: 1
+                height: 1
+                Component.onCompleted: root.takeActions(index, actionList)
+                onActionListChanged: root.takeActions(index, actionList)
+            }
         }
 
         ColumnLayout {
@@ -661,6 +771,22 @@ Kicker.DashboardWindow {
                     y: 8
                     width: parent.width - 16
 
+                    Repeater {
+                        model: root.mActions
+                        delegate: MenuRow {
+                            required property var modelData
+                            colors: pal
+                            text: modelData.text || ""
+                            header: modelData.kind === "header"
+                            separator: modelData.kind === "separator"
+                            onTriggered: root.menuAppAction(modelData)
+                        }
+                    }
+                    MenuRow {
+                        colors: pal
+                        visible: root.mActions.length > 0
+                        separator: true
+                    }
                     MenuRow {
                         colors: pal
                         text: root.mIsGroup ? "Open group" : "Open"
